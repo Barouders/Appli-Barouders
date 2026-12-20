@@ -1,111 +1,116 @@
-/* Barouders & Co – Service Worker
-   Met en cache l'appli, Leaflet et les tuiles consultées pour un lancement instantané en mode avion.
-   À chaque modification de index.html : changer VERSION. */
-"use strict";
+/* Barouders & Co – service worker
+   - précache de l'interface (HTML, scripts, icônes) et des bibliothèques CDN
+   - tuiles de carte : lues depuis le cache des zones téléchargées (jamais écrites ici)
+   - page de secours hors-ligne
+   Changer VERSION à chaque déploiement pour forcer la mise à jour.                       */
+const VERSION = "ba-v1.1.0";
+const SHELL_CACHE = "ba-shell-" + VERSION;
+const TILE_CACHE = "ba-tiles-v1";           // rempli par offline.js (zones téléchargées)
+try { importScripts("config.js"); } catch (e) {}
+const CFG = self.BA_CFG || {};
 
-var VERSION = "v2";
-var SHELL = "bc-shell-" + VERSION;
-var TILES = "bc-tiles-v1";
-var MAX_TILES = 3000;
+const SHELL = [
+  "./", "index.html", "offline.html", "offline.js", "config.js", "manifest.json", "logo.svg",
+  "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png"
+];
+/* Bibliothèques chargées depuis des CDN : mises en cache pour fonctionner sans réseau
+   (réponses opaques acceptées). À auto-héberger en production (voir README). */
+const CDN = [
+  "https://cdn.tailwindcss.com/3.4.17",
+  "https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"
+];
+const PNG_1PX = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), c => c.charCodeAt(0));
 
-var LEAFLET_CSS = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css";
-var LEAFLET_JS = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js";
-var LOCAL = ["./", "./index.html", "./manifest.json"];
-
-self.addEventListener("install", function (e) {
-  e.waitUntil(
-    caches.open(SHELL).then(function (c) {
-      var locals = LOCAL.map(function (u) { return c.add(new Request(u, { cache: "reload" })); });
-      // Leaflet est requis : si un des deux échoue, l'installation échoue et se retente plus tard.
-      var libs = [LEAFLET_CSS, LEAFLET_JS].map(function (u) { return c.add(new Request(u, { mode: "cors", credentials: "omit" })); });
-      return Promise.all(locals.concat(libs));
-    }).then(function () { return self.skipWaiting(); })
-  );
-});
-
-self.addEventListener("activate", function (e) {
-  e.waitUntil(
-    caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k.indexOf("bc-shell-") === 0 && k !== SHELL; })
-        .map(function (k) { return caches.delete(k); }));
-    }).then(function () { return self.clients.claim(); })
-  );
-});
-
-function trimTiles() {
-  return caches.open(TILES).then(function (c) {
-    return c.keys().then(function (ks) {
-      var extra = ks.length - MAX_TILES;
-      if (extra <= 0) return;
-      return Promise.all(ks.slice(0, extra + 200).map(function (k) { return c.delete(k); }));
-    });
-  });
+function tileHosts() {
+  const h = ["tile.openstreetmap.org", "tiles.stadiamaps.com", "api.maptiler.com", "basemaps.cartocdn.com"];
+  try { h.push(new URL(CFG.tileUrl.replace(/\{[a-z]\}/g, "a")).hostname); } catch (e) {}
+  return h;
 }
+const isTile = (url) => tileHosts().some((h) => url.hostname === h || url.hostname.endsWith("." + h)) && /\.(png|jpg|jpeg|webp|pbf|pmtiles)(\?|$)|\/\d+\/\d+\/\d+/.test(url.pathname + url.search);
 
-self.addEventListener("fetch", function (e) {
-  var req = e.request;
+/* CORS d'abord (réponse transparente pour le quota), sinon "no-cors" (réponse opaque acceptée) */
+function getLib(u) { return fetch(u, { mode: "cors", credentials: "omit" }).then((r) => { if (!r.ok) throw 0; return r; }).catch(() => fetch(u, { mode: "no-cors" })); }
+
+self.addEventListener("install", (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL_CACHE);
+    await Promise.all(SHELL.map((u) => cache.add(new Request(u, { cache: "reload" })).catch(() => {})));
+    await Promise.all(CDN.map((u) => getLib(u).then((r) => cache.put(u, r)).catch(() => {})));
+  })());
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k.startsWith("ba-shell-") && k !== SHELL_CACHE).map((k) => caches.delete(k)));
+    if (self.registration.navigationPreload) { try { await self.registration.navigationPreload.enable(); } catch (e) {} }
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data === "SKIP_WAITING") self.skipWaiting();
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
   if (req.method !== "GET") return;
-  var url = new URL(req.url);
+  const url = new URL(req.url);
 
-  // 1. Page : réseau d'abord (3 s), sinon la copie en cache → s'ouvre en mode avion
+  /* 1. Tuiles de carte : cache des zones téléchargées, sinon réseau, sinon tuile vide */
+  if (isTile(url)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(TILE_CACHE);
+      const hit = await cache.match(req.url);
+      if (hit) return hit;
+      try { return await fetch(req); }
+      catch (e) { return new Response(PNG_1PX, { headers: { "Content-Type": "image/png", "X-BA-Offline": "1" } }); }
+    })());
+    return;
+  }
+
+  /* 2. Navigation : réseau (3 s max) puis cache, puis page hors-ligne */
   if (req.mode === "navigate") {
-    e.respondWith(
-      new Promise(function (resolve) {
-        var done = false;
-        var t = setTimeout(function () { fallback(); }, 3000);
-        function fallback() {
-          if (done) return; done = true; clearTimeout(t);
-          caches.match("./index.html", { ignoreSearch: true }).then(function (r) {
-            resolve(r || new Response("Hors ligne : ouvrez l'application une fois avec du réseau.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
-          });
-        }
-        fetch(req.url, { cache: "no-cache", credentials: "same-origin" }).then(function (r) {
-          if (done) return; done = true; clearTimeout(t);
-          if (r && r.ok && url.origin === location.origin) {
-            var copy = r.clone();
-            caches.open(SHELL).then(function (c) { c.put("./index.html", copy); });
-          }
-          resolve(r);
-        }).catch(fallback);
-      })
-    );
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      try {
+        const pre = await event.preloadResponse;
+        const net = pre || await Promise.race([fetch(req), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 3000))]);
+        if (net && net.ok && (url.pathname.endsWith("/") || url.pathname.endsWith("/index.html"))) cache.put("index.html", net.clone()).catch(() => {});
+        return net;
+      } catch (e) {
+        return (await cache.match("index.html")) || (await cache.match("./")) || (await cache.match("offline.html")) ||
+          new Response("Hors ligne", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      }
+    })());
     return;
   }
 
-  // 2. Tuiles OpenStreetMap : cache d'abord, sinon réseau puis mise en cache
-  if (/(^|\.)tile\.openstreetmap\.org$/.test(url.hostname)) {
-    e.respondWith(
-      caches.open(TILES).then(function (c) {
-        return c.match(req).then(function (hit) {
-          if (hit) return hit;
-          return fetch(req).then(function (r) {
-            if (r && (r.ok || r.type === "opaque")) { c.put(req, r.clone()).then(trimTiles); }
-            return r;
-          }).catch(function () {
-            return new Response(Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), function (ch) { return ch.charCodeAt(0); }), { status: 200, headers: { "Content-Type": "image/png", "X-BC-Offline": "1" } });
-          });
-        });
-      })
-    );
+  /* 3. Bibliothèques CDN : cache d'abord */
+  if (CDN.indexOf(req.url) >= 0) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      const hit = await cache.match(req.url);
+      if (hit) return hit;
+      const r = await getLib(req.url);
+      cache.put(req.url, r.clone()).catch(() => {});
+      return r;
+    })());
     return;
   }
 
-  // 3. Fichiers de l'appli et Leaflet : cache d'abord, puis réseau
-  var isLeaflet = req.url === LEAFLET_CSS || req.url === LEAFLET_JS || url.hostname === "cdnjs.cloudflare.com";
-  if (url.origin === location.origin || isLeaflet) {
-    e.respondWith(
-      caches.match(req, { ignoreSearch: url.origin === location.origin }).then(function (hit) {
-        if (hit) {
-          // met à jour en arrière-plan quand le réseau est là
-          fetch(req).then(function (r) { if (r && r.ok) caches.open(SHELL).then(function (c) { c.put(req, r); }); }).catch(function () {});
-          return hit;
-        }
-        return fetch(req).then(function (r) {
-          if (r && r.ok) { var copy = r.clone(); caches.open(SHELL).then(function (c) { c.put(req, copy); }); }
-          return r;
-        });
-      })
-    );
+  /* 4. Fichiers du site : cache d'abord, mise à jour en arrière-plan */
+  if (url.origin === self.location.origin) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      const hit = await cache.match(req, { ignoreSearch: true });
+      const net = fetch(req).then((r) => { if (r && r.ok) cache.put(req, r.clone()).catch(() => {}); return r; }).catch(() => null);
+      if (hit) { event.waitUntil(net); return hit; }
+      return (await net) || Response.error();
+    })());
   }
-  // Overpass et Open-Meteo : pas interceptés ; l'appli garde leurs données dans IndexedDB.
+  /* Le reste (API météo, Overpass…) passe par le réseau : offline.js gère le repli IndexedDB. */
 });
