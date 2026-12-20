@@ -3,7 +3,7 @@
    À chaque modification de index.html : changer VERSION. */
 "use strict";
 
-var VERSION = "v1";
+var VERSION = "v2";
 var SHELL = "bc-shell-" + VERSION;
 var TILES = "bc-tiles-v1";
 var MAX_TILES = 3000;
@@ -59,7 +59,7 @@ self.addEventListener("fetch", function (e) {
             resolve(r || new Response("Hors ligne : ouvrez l'application une fois avec du réseau.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
           });
         }
-        fetch(req).then(function (r) {
+        fetch(req.url, { cache: "no-cache", credentials: "same-origin" }).then(function (r) {
           if (done) return; done = true; clearTimeout(t);
           if (r && r.ok && url.origin === location.origin) {
             var copy = r.clone();

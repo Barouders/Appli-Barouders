@@ -26,7 +26,7 @@
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;padding-top:var(--safe-t)}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;padding-top:var(--safe-t);-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
 header{flex:none;display:flex;align-items:center;gap:10px;padding:8px 12px;background:#0f766e;color:#fff}
@@ -36,8 +36,23 @@ header h1 small{font-weight:600;opacity:.85;font-size:12px;display:block;line-he
 #net.off{background:#fbbf24;color:#111827}
 #offbar{flex:none;background:#fbbf24;color:#111827;font-size:12px;font-weight:700;text-align:center;padding:3px 10px}
 #offbar[hidden]{display:none}
-#mapwrap{position:relative;flex:1 1 auto;min-height:180px}
+
+/* Zone centrale : une vue à la fois ; la carte reste montée pour garder sa position */
+main{position:relative;flex:1 1 auto;min-height:0}
+.view{position:absolute;inset:0;display:none;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 12px 20px}
+.view.on{display:block}
+#v-map{padding:0;overflow:hidden}
 #map{position:absolute;inset:0;background:#cfe3e1}
+
+/* Barre de navigation fixe en bas */
+#nav{flex:none;display:flex;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(0,0,0,.18);padding-bottom:env(safe-area-inset-bottom);z-index:900}
+#nav button{flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 2px 6px;min-height:58px;color:var(--muted);font-size:11px;font-weight:700;position:relative}
+#nav button .ic{font-size:22px;line-height:1}
+#nav button[aria-selected="true"]{color:var(--brand)}
+#nav button[aria-selected="true"]::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--brand)}
+#nav .cnt{position:absolute;top:4px;left:calc(50% + 8px);min-width:18px;height:18px;border-radius:9px;background:var(--brand);color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 4px}
+#nav .cnt:empty{display:none}
+
 .fab{position:absolute;z-index:500;display:flex;flex-direction:column;gap:8px}
 #fab-left{left:10px;top:10px}
 #fab-right{right:10px;bottom:14px}
@@ -48,7 +63,7 @@ header h1 small{font-weight:600;opacity:.85;font-size:12px;display:block;line-he
 .pill[aria-pressed="true"]{border-color:var(--brand);background:var(--brand);color:#fff}
 .pill.sm{font-size:12px;padding:5px 10px;min-height:34px}
 select.pill{appearance:auto}
-#status{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:10px;max-width:min(92%,420px);background:rgba(15,23,42,.88);color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;pointer-events:none;opacity:0;transition:opacity .2s;text-align:center}
+#status{position:absolute;z-index:500;left:50%;transform:translateX(-50%);top:10px;max-width:min(70%,420px);background:rgba(15,23,42,.88);color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;pointer-events:none;opacity:0;transition:opacity .2s;text-align:center}
 #status.on{opacity:1}
 .pin{width:34px;height:34px;border-radius:50%;border:3px solid #fff;display:grid;place-items:center;font-size:17px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .pin.water{background:var(--water)}
@@ -59,46 +74,48 @@ select.pill{appearance:auto}
 .pop p{margin:2px 0;color:#334155}
 .btn{border:0;border-radius:12px;background:var(--brand);color:#fff;font-weight:800;padding:10px 14px;min-height:44px}
 .btn.alt{background:transparent;border:2px solid var(--brand);color:var(--brand)}
+.btn.danger{background:transparent;border:2px solid var(--bad);color:var(--bad)}
+.btn[disabled]{opacity:.55}
 .pop .btn{margin-top:8px;width:100%}
-#sheet{flex:none;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.2);z-index:600;padding-bottom:var(--safe-b);display:flex;flex-direction:column;max-height:48vh}
-#sheet.closed #sbody{display:none}
-#shandle{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:10px 14px;text-align:left;min-height:48px}
-#shandle .grip{width:36px;height:5px;border-radius:3px;background:var(--line);flex:none}
-#shandle .sum{flex:1;font-weight:700;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#shandle .chev{transition:transform .2s}
-#sheet.closed #shandle .chev{transform:rotate(180deg)}
-#sbody{display:flex;flex-direction:column;min-height:0;flex:1}
-[role=tablist]{display:flex;gap:6px;padding:0 12px 8px}
-[role=tab]{flex:1;border:2px solid var(--line);background:transparent;border-radius:12px;padding:8px;font-weight:800;min-height:42px}
-[role=tab][aria-selected="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
-[role=tabpanel]{overflow:auto;padding:0 12px 12px;-webkit-overflow-scrolling:touch}
-[role=tabpanel][hidden]{display:none}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
+
+.h2{margin:0 0 10px;font-size:20px;font-weight:800}
+.h3{margin:18px 0 8px;font-size:13px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row.sp{justify-content:space-between}
 .now{display:flex;align-items:center;gap:14px;margin-bottom:10px}
-.now .big{font-size:44px;line-height:1}
-.now .t{font-size:34px;font-weight:800;line-height:1}
+.now .big{font-size:56px;line-height:1}
+.now .t{font-size:40px;font-weight:800;line-height:1}
 .now .d{color:var(--muted);font-size:13px}
 .days{display:grid;gap:6px}
-.day{display:grid;grid-template-columns:56px 28px 1fr auto;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:14px}
+.day{display:grid;grid-template-columns:56px 28px 1fr auto;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 10px;font-size:14px}
 .day b{text-transform:capitalize}
-.day .m{color:var(--muted);font-size:12px}
+.day .m,.m{color:var(--muted);font-size:12px}
 .badge{display:inline-block;border-radius:999px;font-size:11px;font-weight:800;padding:2px 8px;background:#fde68a;color:#451a03}
 .stale{color:var(--warn);font-weight:700;font-size:12px;margin:0 0 8px}
-.poi{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:6px}
-.poi .ic{font-size:22px;flex:none}
+.poi{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 10px;margin-bottom:6px}
+.poi .ic{font-size:24px;flex:none}
 .poi .tx{flex:1;min-width:0}
 .poi .tx b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .poi .tx span{color:var(--muted);font-size:12px}
-.poi .btn{padding:8px 12px;min-height:40px;font-size:13px}
+.poi .acts{display:flex;flex-direction:column;gap:4px;flex:none}
+.poi .btn{padding:6px 12px;min-height:36px;font-size:13px}
 .empty{color:var(--muted);padding:12px 2px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14px;margin:0}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;font-weight:700;text-align:right}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:8px}
+.bar[hidden]{display:none}
+.bar>i{display:block;height:100%;width:0;background:var(--brand);transition:width .2s}
+.ok{color:var(--brand);font-weight:800}
+.ko{color:var(--bad);font-weight:800}
 #go{position:fixed;inset:0;z-index:2000;background:rgba(2,6,23,.6);display:flex;align-items:flex-end;justify-content:center}
 #go[hidden]{display:none}
 #go .box{width:100%;max-width:480px;background:var(--card);color:var(--ink);border-radius:20px 20px 0 0;padding:16px 16px calc(16px + var(--safe-b));display:grid;gap:10px}
 #go h2{margin:0;font-size:17px}
 #go a.btn,#go button.btn{display:block;text-align:center;text-decoration:none}
-#toast{position:fixed;left:50%;bottom:calc(80px + var(--safe-b));transform:translateX(-50%) translateY(20px);z-index:3000;background:#0f172a;color:#fff;border-radius:12px;padding:10px 16px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:all .25s;max-width:92%;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%) translateY(20px);z-index:3000;background:#0f172a;color:#fff;border-radius:12px;padding:10px 16px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:all .25s;max-width:92%;text-align:center}
 #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 noscript p{padding:20px;text-align:center}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -108,46 +125,109 @@ noscript p{padding:20px;text-align:center}
   <h1>🚐 Barouders &amp; Co<small>Eau · Carburant · Météo</small></h1>
   <span id="net" role="status">En ligne</span>
 </header>
-
 <div id="offbar" role="status" hidden>Mode hors ligne actif · données enregistrées</div>
 
 <noscript><p>Cette application a besoin de JavaScript.</p></noscript>
 
-<div id="mapwrap">
-  <div id="map" role="application" aria-label="Carte interactive"></div>
-  <div id="status" role="status" aria-live="polite"></div>
-
-  <div class="fab" id="fab-left">
-    <button class="pill" id="f-water" aria-pressed="true" title="Afficher ou masquer les points d'eau">💧 Eau <span id="n-water"></span></button>
-    <button class="pill" id="f-fuel" aria-pressed="true" title="Afficher ou masquer les stations-service">⛽ Stations <span id="n-fuel"></span></button>
-    <select class="pill sm" id="radius" aria-label="Rayon de recherche">
-      <option value="5">Rayon 5 km</option>
-      <option value="10" selected>Rayon 10 km</option>
-      <option value="25">Rayon 25 km</option>
-    </select>
-  </div>
-
-  <div class="fab" id="fab-right">
-    <button class="round" id="b-area" aria-label="Chercher les points dans la zone affichée sur la carte" title="Chercher dans cette zone">🔍</button>
-    <button class="round primary" id="b-locate" aria-label="Centrer la carte sur ma position GPS" title="Ma position">📍</button>
-  </div>
-</div>
-
-<section id="sheet" aria-label="Météo et points à proximité">
-  <button id="shandle" aria-expanded="true" aria-controls="sbody">
-    <span class="grip" aria-hidden="true"></span>
-    <span class="sum" id="sum">Météo et points à proximité</span>
-    <span class="chev" aria-hidden="true">▾</span>
-  </button>
-  <div id="sbody">
-    <div role="tablist" aria-label="Rubriques">
-      <button role="tab" id="t-wx" aria-selected="true" aria-controls="p-wx">☁️ Météo</button>
-      <button role="tab" id="t-poi" aria-selected="false" aria-controls="p-poi" tabindex="-1">📌 À proximité</button>
+<main>
+  <!-- ONGLET 1 : CARTE -->
+  <section class="view on" id="v-map" role="tabpanel" aria-label="Carte">
+    <div id="map" role="application" aria-label="Carte interactive"></div>
+    <div id="status" role="status" aria-live="polite"></div>
+    <div class="fab" id="fab-left">
+      <button class="pill" id="f-water" aria-pressed="true" title="Afficher ou masquer les points d'eau">💧 Eau <span id="p-water"></span></button>
+      <button class="pill" id="f-fuel" aria-pressed="true" title="Afficher ou masquer les stations-service">⛽ Stations <span id="p-fuel"></span></button>
+      <select class="pill sm" id="radius" aria-label="Rayon de recherche">
+        <option value="5">Rayon 5 km</option>
+        <option value="10" selected>Rayon 10 km</option>
+        <option value="25">Rayon 25 km</option>
+      </select>
     </div>
-    <div role="tabpanel" id="p-wx" aria-labelledby="t-wx"><p class="empty">Touchez 📍 pour afficher la météo à votre position.</p></div>
-    <div role="tabpanel" id="p-poi" aria-labelledby="t-poi" hidden><p class="empty">Touchez 📍 pour charger les points d'eau et les stations-service autour de vous.</p></div>
-  </div>
-</section>
+    <div class="fab" id="fab-right">
+      <button class="round" id="b-area" aria-label="Chercher les points dans la zone affichée sur la carte" title="Chercher dans cette zone">🔍</button>
+      <button class="round primary" id="b-locate" aria-label="Centrer la carte sur ma position GPS" title="Ma position">📍</button>
+    </div>
+  </section>
+
+  <!-- ONGLET 2 : MÉTÉO -->
+  <section class="view" id="v-wx" role="tabpanel" aria-label="Météo">
+    <h2 class="h2">☁️ Météo</h2>
+    <div id="wx-body"><p class="empty">Touchez 📍 sur la carte pour afficher la météo à votre position.</p></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn alt" id="wx-refresh">Actualiser la météo</button>
+    </div>
+  </section>
+
+  <!-- ONGLET 3 : POINTS D'EAU -->
+  <section class="view" id="v-water" role="tabpanel" aria-label="Points d'eau">
+    <h2 class="h2">💧 Points d'eau potable</h2>
+    <div id="l-water"><p class="empty">Touchez 📍 sur la carte pour charger les points d'eau autour de vous.</p></div>
+  </section>
+
+  <!-- ONGLET 4 : STATIONS-SERVICE -->
+  <section class="view" id="v-fuel" role="tabpanel" aria-label="Stations-service">
+    <h2 class="h2">⛽ Stations-service</h2>
+    <div id="l-fuel"><p class="empty">Touchez 📍 sur la carte pour charger les stations-service autour de vous.</p></div>
+  </section>
+
+  <!-- ONGLET 5 : RÉGLAGES ET MODE HORS LIGNE -->
+  <section class="view" id="v-set" role="tabpanel" aria-label="Réglages et hors ligne">
+    <h2 class="h2">⚙️ Réglages et hors ligne</h2>
+
+    <h3 class="h3" style="margin-top:0">Recherche</h3>
+    <div class="card">
+      <div class="row sp">
+        <label for="radius2"><b>Rayon de recherche</b></label>
+        <select class="pill sm" id="radius2" aria-label="Rayon de recherche">
+          <option value="5">5 km</option>
+          <option value="10">10 km</option>
+          <option value="25">25 km</option>
+        </select>
+      </div>
+      <div class="row sp" style="margin-top:10px">
+        <span><b>Position GPS</b><br><span class="m" id="s-pos">Pas encore localisé</span></span>
+        <button class="btn alt" id="s-locate">Me localiser</button>
+      </div>
+    </div>
+
+    <h3 class="h3">Mode hors ligne</h3>
+    <div class="card">
+      <dl class="kv">
+        <dt>Réseau</dt><dd id="s-net">—</dd>
+        <dt>Application en cache</dt><dd id="s-sw">—</dd>
+        <dt>Tuiles de carte enregistrées</dt><dd id="s-tiles">—</dd>
+        <dt>Points enregistrés</dt><dd id="s-poi">—</dd>
+        <dt>Dernière recherche de points</dt><dd id="s-poit">—</dd>
+        <dt>Dernière météo</dt><dd id="s-wxt">—</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <p style="margin:0 0 8px"><b>Télécharger la zone autour de moi</b><br><span class="m">Enregistre les tuiles de carte, les points d'eau, les stations et la météo pour les utiliser en mode avion. Limité à environ 300 tuiles.</span></p>
+      <button class="btn" id="s-dl">Télécharger la zone</button>
+      <div class="bar" id="s-bar" hidden><i id="s-bari"></i></div>
+      <p class="m" id="s-dlmsg" role="status" style="margin:6px 0 0"></p>
+    </div>
+    <div class="card">
+      <p style="margin:0 0 8px"><b>Vider les données enregistrées</b><br><span class="m">Supprime les tuiles, les points et la météo gardés sur cet appareil.</span></p>
+      <button class="btn danger" id="s-clear">Tout effacer</button>
+    </div>
+
+    <h3 class="h3">À propos</h3>
+    <div class="card m" style="line-height:1.5">
+      Carte et points : © contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" style="color:inherit">OpenStreetMap</a> (ODbL), via l'API Overpass.<br>
+      Météo : <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" style="color:inherit">Open-Meteo.com</a> (CC BY 4.0).<br>
+      Les données OpenStreetMap peuvent être incomplètes ou périmées : vérifiez sur place, en particulier la potabilité de l'eau et les horaires.
+    </div>
+  </section>
+</main>
+
+<nav id="nav" role="tablist" aria-label="Navigation principale">
+  <button role="tab" id="n-map" data-v="map" aria-selected="true" aria-controls="v-map"><span class="ic" aria-hidden="true">🗺️</span>Carte</button>
+  <button role="tab" id="n-wx" data-v="wx" aria-selected="false" aria-controls="v-wx"><span class="ic" aria-hidden="true">☁️</span>Météo</button>
+  <button role="tab" id="n-water" data-v="water" aria-selected="false" aria-controls="v-water"><span class="ic" aria-hidden="true">💧</span>Eau<span class="cnt" id="c-water"></span></button>
+  <button role="tab" id="n-fuel" data-v="fuel" aria-selected="false" aria-controls="v-fuel"><span class="ic" aria-hidden="true">⛽</span>Stations<span class="cnt" id="c-fuel"></span></button>
+  <button role="tab" id="n-set" data-v="set" aria-selected="false" aria-controls="v-set"><span class="ic" aria-hidden="true">⚙️</span>Réglages</button>
+</nav>
 
 <div id="go" hidden role="dialog" aria-modal="true" aria-labelledby="go-t">
   <div class="box">
@@ -162,13 +242,13 @@ noscript p{padding:20px;text-align:center}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" crossorigin=""></script>
 <script>
 /* ==========================================================================
-   Barouders & Co – application autonome (un seul fichier)
-   - Cartes : Leaflet + OpenStreetMap, tuiles consultées gardées dans IndexedDB
+   Barouders & Co – application autonome (index.html + sw.js + manifest.json)
+   Onglets : Carte · Météo · Eau · Stations · Réglages / hors ligne
+   - Cartes : Leaflet + OpenStreetMap, tuiles consultées gardées dans IndexedDB (et par sw.js)
    - Points d'eau et stations-service : Overpass API (OpenStreetMap), sans clé
    - Météo : Open-Meteo, sans clé
-   - Hors ligne : derniers points et dernière météo gardés dans IndexedDB
+   - Hors ligne : derniers points et dernière météo gardés dans IndexedDB / LocalStorage
    - Navigation : Google Maps, Apple Plans, Organic Maps
-   Ces API couvrent le monde entier, donc l'Europe et l'Afrique du Nord.
    ========================================================================== */
 (function () {
   "use strict";
@@ -184,6 +264,8 @@ noscript p{padding:20px;text-align:center}
   var TILE_MAX_AGE = 14 * 864e5; // une tuile plus vieille est rafraîchie si le réseau le permet
   var MAX_POI = 5000;            // points gardés sur l'appareil
   var MAX_MARKERS = 400;         // marqueurs dessinés à la fois
+  var MAX_LIST = 100;            // lignes par liste
+  var DL_MAX_TILES = 300;        // tuiles du téléchargement de zone
 
   /* ---------- Utilitaires ---------- */
   function $(s) { return document.querySelector(s); }
@@ -243,6 +325,8 @@ noscript p{padding:20px;text-align:center}
   function idbGet(store, key) { return db().then(function (d) { return rq(d.transaction(store).objectStore(store).get(key)); }).catch(function () { return undefined; }); }
   function idbPut(store, val) { return db().then(function (d) { return rq(d.transaction(store, "readwrite").objectStore(store).put(val)); }).then(function () { return true; }).catch(function () { return false; }); }
   function idbAll(store) { return db().then(function (d) { return rq(d.transaction(store).objectStore(store).getAll()); }).catch(function () { return []; }); }
+  function idbCount(store) { return db().then(function (d) { return rq(d.transaction(store).objectStore(store).count()); }).catch(function () { return 0; }); }
+  function idbClear(store) { return db().then(function (d) { return rq(d.transaction(store, "readwrite").objectStore(store).clear()); }).catch(function () {}); }
   function idbPutMany(store, arr) {
     if (!arr.length) return Promise.resolve(true);
     return db().then(function (d) {
@@ -299,46 +383,80 @@ noscript p{padding:20px;text-align:center}
     });
   }
 
-  if (typeof L === "undefined") {
-    document.getElementById("mapwrap").innerHTML = '<p class="empty" style="padding:24px">La bibliothèque de cartes n\'a pas pu être chargée. Vérifiez votre connexion puis rechargez la page.</p>';
-    return;
+  var HAS_L = typeof L !== "undefined";
+  if (!HAS_L) {
+    $("#v-map").innerHTML = '<p class="empty" style="padding:24px">La bibliothèque de cartes n\'a pas pu être chargée. Vérifiez votre connexion puis rechargez la page. Les autres onglets restent utilisables.</p>';
   }
 
-  var CachedTiles = L.TileLayer.extend({
-    createTile: function (coords, done) {
-      var img = document.createElement("img");
-      img.alt = ""; img.setAttribute("role", "presentation");
-      var url = this.getTileUrl(coords);
-      getTile(url).then(function (blob) {
-        if (!blob) {            // pas de copie locale : chargement direct par le navigateur
-          img.onload = function () { done(null, img); };
-          img.onerror = function () { done(new Error("tuile"), img); };
-          img.src = url; return;
-        }
-        var o = URL.createObjectURL(blob);
-        img.onload = function () { URL.revokeObjectURL(o); done(null, img); };
-        img.onerror = function () { URL.revokeObjectURL(o); done(new Error("tuile"), img); };
-        img.src = o;
-      });
-      return img;
-    }
-  });
-
-  var map = L.map("map", { zoomControl: false, worldCopyJump: true }).setView([36.5, 3], 5); // Méditerranée : Europe + Afrique du Nord
-  L.control.zoom({ position: "topright" }).addTo(map);
-  new CachedTiles(TILE_URL, {
-    maxZoom: 19,
-    attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
-  }).addTo(map);
-  var layer = L.layerGroup().addTo(map);
-  var meMarker = null, meCircle = null;
+  var map = null, layer = null, meMarker = null, meCircle = null;
+  var markersById = {};
+  if (HAS_L) {
+    var CachedTiles = L.TileLayer.extend({
+      createTile: function (coords, done) {
+        var img = document.createElement("img");
+        img.alt = ""; img.setAttribute("role", "presentation");
+        var url = this.getTileUrl(coords);
+        getTile(url).then(function (blob) {
+          if (!blob) {            // pas de copie locale : chargement direct par le navigateur
+            img.onload = function () { done(null, img); };
+            img.onerror = function () { done(new Error("tuile"), img); };
+            img.src = url; return;
+          }
+          var o = URL.createObjectURL(blob);
+          img.onload = function () { URL.revokeObjectURL(o); done(null, img); };
+          img.onerror = function () { URL.revokeObjectURL(o); done(new Error("tuile"), img); };
+          img.src = o;
+        });
+        return img;
+      }
+    });
+    map = L.map("map", { zoomControl: false, worldCopyJump: true }).setView([36.5, 3], 5); // Méditerranée : Europe + Afrique du Nord
+    L.control.zoom({ position: "topright" }).addTo(map);
+    new CachedTiles(TILE_URL, {
+      maxZoom: 19,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+    }).addTo(map);
+    layer = L.layerGroup().addTo(map);
+  }
+  function fit() { if (map) setTimeout(function () { map.invalidateSize(); }, 60); }
 
   /* ---------- État ---------- */
-  var pos = null;          // dernière position GPS {la, lo}
+  var pos = null;          // position GPS obtenue pendant cette session {la, lo}
+  var savedPos = null;     // dernière position connue (stockage)
   var items = [];          // points affichables
-  var origin = null;       // centre des distances {la, lo}
   var show = { water: true, fuel: true };
   var radiusKm = 10;
+  var staleAt = null;      // date d'enregistrement si les points viennent du stockage
+
+  function center() {
+    if (pos) return pos;
+    if (savedPos) return savedPos;
+    if (map) { var c = map.getCenter(); return { la: c.lat, lo: c.lng }; }
+    return null;
+  }
+
+  /* ---------- Onglets ---------- */
+  var VIEWS = ["map", "wx", "water", "fuel", "set"];
+  var current = "map";
+  function go(v) {
+    current = v;
+    VIEWS.forEach(function (k) {
+      $("#v-" + k).classList.toggle("on", k === v);
+      var b = $("#n-" + k); b.setAttribute("aria-selected", String(k === v)); b.tabIndex = k === v ? 0 : -1;
+    });
+    if (v === "map") fit();
+    if (v === "set") refreshSettings();
+    try { history.replaceState(null, "", "#" + v); } catch (e) {}
+  }
+  VIEWS.forEach(function (k) {
+    var b = $("#n-" + k);
+    b.addEventListener("click", function () { go(k); });
+    b.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      var i = VIEWS.indexOf(k), n = VIEWS[(i + (e.key === "ArrowRight" ? 1 : VIEWS.length - 1)) % VIEWS.length];
+      go(n); $("#n-" + n).focus();
+    });
+  });
 
   /* ---------- Position GPS ---------- */
   function onFix(p, fly) {
@@ -346,13 +464,15 @@ noscript p{padding:20px;text-align:center}
     pos = { la: la, lo: lo };
     kvSet("pos", { la: la, lo: lo, t: Date.now() });
     var ll = [la, lo];
-    if (!meMarker) {
-      meCircle = L.circle(ll, { radius: Math.max(acc, 10), color: "#2563eb", weight: 1, fillOpacity: 0.12 }).addTo(map);
-      meMarker = L.circleMarker(ll, { radius: 8, color: "#ffffff", weight: 3, fillColor: "#2563eb", fillOpacity: 1 }).addTo(map);
-      meMarker.bindTooltip("Vous êtes ici");
-    } else { meMarker.setLatLng(ll); meCircle.setLatLng(ll); meCircle.setRadius(Math.max(acc, 10)); }
-    if (fly) map.setView(ll, Math.max(map.getZoom(), 12));
-    origin = pos;
+    if (map) {
+      if (!meMarker) {
+        meCircle = L.circle(ll, { radius: Math.max(acc, 10), color: "#2563eb", weight: 1, fillOpacity: 0.12 }).addTo(map);
+        meMarker = L.circleMarker(ll, { radius: 8, color: "#ffffff", weight: 3, fillColor: "#2563eb", fillOpacity: 1 }).addTo(map);
+        meMarker.bindTooltip("Vous êtes ici");
+      } else { meMarker.setLatLng(ll); meCircle.setLatLng(ll); meCircle.setRadius(Math.max(acc, 10)); }
+      if (fly) map.setView(ll, Math.max(map.getZoom(), 12));
+    }
+    $("#s-pos").textContent = la.toFixed(4) + ", " + lo.toFixed(4) + " (±" + Math.round(acc) + " m)";
     refreshAround(la, lo);
   }
   function locate(fly) {
@@ -432,7 +552,7 @@ noscript p{padding:20px;text-align:center}
     });
   }
 
-  /* ---------- Affichage des points ---------- */
+  /* ---------- Affichage des points (carte + listes) ---------- */
   function detail(it) {
     var p = [];
     if (it.type === "water") {
@@ -452,9 +572,7 @@ noscript p{padding:20px;text-align:center}
   function icon(type) {
     return L.divIcon({ className: "", html: '<div class="pin ' + type + '">' + (type === "water" ? "💧" : "⛽") + "</div>", iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -16] });
   }
-  var staleAt = null;
   function setItems(arr, la, lo, savedAt) {
-    origin = { la: la, lo: lo };
     arr.forEach(function (x) { x.d = hav(la, lo, x.la, x.lo); });
     arr.sort(function (a, b) { return a.d - b.d; });
     items = arr; staleAt = savedAt; render();
@@ -469,31 +587,53 @@ noscript p{padding:20px;text-align:center}
     d.appendChild(b);
     return d;
   }
-  function render() {
-    layer.clearLayers();
-    var vis = items.filter(function (x) { return show[x.type]; });
-    vis.slice(0, MAX_MARKERS).forEach(function (it) {
-      L.marker([it.la, it.lo], { icon: icon(it.type), title: title(it), keyboard: true }).bindPopup(popup(it)).addTo(layer);
-    });
-    var nw = items.filter(function (x) { return x.type === "water"; }).length, nf = items.length - nw;
-    $("#n-water").textContent = items.length ? "(" + nw + ")" : "";
-    $("#n-fuel").textContent = items.length ? "(" + nf + ")" : "";
-    var box = $("#p-poi"); box.textContent = "";
-    if (staleAt) {
-      var s = el("p", "stale", "Données enregistrées le " + fmtWhen(staleAt) + (online() ? "" : " (hors ligne)")); box.appendChild(s);
+  function fillList(box, type, label) {
+    box.textContent = "";
+    if (staleAt) box.appendChild(el("p", "stale", "Données enregistrées le " + fmtWhen(staleAt) + (online() ? "" : " (hors ligne)")));
+    var list = items.filter(function (x) { return x.type === type; });
+    if (!list.length) {
+      box.appendChild(el("p", "empty", items.length || staleAt ? "Aucun " + label + " enregistré autour de cette position." : "Touchez 📍 sur la carte pour charger les " + label + "s autour de vous."));
+      return;
     }
-    if (!items.length) { box.appendChild(el("p", "empty", "Aucun point d'eau ni station-service enregistré autour de cette position.")); }
-    vis.slice(0, 40).forEach(function (it) {
+    box.appendChild(el("p", "m", list.length + " " + label + (list.length > 1 ? "s" : "") + " dans " + radiusKm + " km, du plus proche au plus loin" + (list.length > MAX_LIST ? " (" + MAX_LIST + " premiers affichés)" : "") + "."));
+    list.slice(0, MAX_LIST).forEach(function (it) {
       var r = el("div", "poi");
-      r.appendChild(el("span", "ic", it.type === "water" ? "💧" : "⛽"));
+      r.appendChild(el("span", "ic", type === "water" ? "💧" : "⛽"));
       var tx = el("div", "tx"); tx.appendChild(el("b", "", title(it)));
       tx.appendChild(el("span", "", fmtKm(it.d) + (detail(it) ? " · " + detail(it) : ""))); r.appendChild(tx);
+      var acts = el("div", "acts");
       var b = el("button", "btn", "Y aller"); b.type = "button"; b.setAttribute("aria-label", "Y aller : " + title(it));
-      b.addEventListener("click", function () { openGo(it); }); r.appendChild(b);
+      b.addEventListener("click", function () { openGo(it); }); acts.appendChild(b);
+      if (map) {
+        var c = el("button", "btn alt", "Sur la carte"); c.type = "button"; c.setAttribute("aria-label", "Voir sur la carte : " + title(it));
+        c.addEventListener("click", function () {
+          go("map");
+          setTimeout(function () {
+            map.setView([it.la, it.lo], Math.max(map.getZoom(), 15));
+            var m = markersById[it.id]; if (m) m.openPopup();
+          }, 120);
+        });
+        acts.appendChild(c);
+      }
+      r.appendChild(acts);
       box.appendChild(r);
     });
-    var near = vis[0];
-    $("#sum").textContent = (wxSummary ? wxSummary + " · " : "") + (near ? (near.type === "water" ? "💧 " : "⛽ ") + fmtKm(near.d) : "Aucun point chargé");
+  }
+  function render() {
+    var nw = items.filter(function (x) { return x.type === "water"; }).length, nf = items.length - nw;
+    $("#p-water").textContent = items.length ? "(" + nw + ")" : "";
+    $("#p-fuel").textContent = items.length ? "(" + nf + ")" : "";
+    $("#c-water").textContent = nw ? String(nw > 99 ? "99+" : nw) : "";
+    $("#c-fuel").textContent = nf ? String(nf > 99 ? "99+" : nf) : "";
+    if (layer) {
+      layer.clearLayers(); markersById = {};
+      items.filter(function (x) { return show[x.type]; }).slice(0, MAX_MARKERS).forEach(function (it) {
+        markersById[it.id] = L.marker([it.la, it.lo], { icon: icon(it.type), title: title(it), keyboard: true }).bindPopup(popup(it)).addTo(layer);
+      });
+    }
+    fillList($("#l-water"), "water", "point d'eau");
+    fillList($("#l-fuel"), "fuel", "station-service");
+    if (current === "set") refreshSettings();
   }
 
   /* ---------- Navigation : Google Maps, Apple Plans, Organic Maps ---------- */
@@ -533,7 +673,6 @@ noscript p{padding:20px;text-align:center}
   });
 
   /* ---------- Météo (Open-Meteo) ---------- */
-  var wxSummary = "";
   var WMO = {
     0: ["☀️", "Ciel dégagé"], 1: ["🌤️", "Plutôt dégagé"], 2: ["⛅", "Partiellement nuageux"], 3: ["☁️", "Couvert"],
     45: ["🌫️", "Brouillard"], 48: ["🌫️", "Brouillard givrant"],
@@ -560,20 +699,19 @@ noscript p{padding:20px;text-align:center}
       clearTimeout(t);
       return kvGet("wx").then(function (rec) {
         if (rec && rec.data) { renderWeather(rec, true); toast("Météo enregistrée affichée (réseau indisponible)."); }
-        else $("#p-wx").innerHTML = '<p class="empty">Météo indisponible : aucune donnée enregistrée et pas de réseau.</p>';
+        else $("#wx-body").innerHTML = '<p class="empty">Météo indisponible : aucune donnée enregistrée et pas de réseau.</p>';
       });
     });
   }
   function renderWeather(rec, stale) {
-    var j = rec.data, c = j.current, d = j.daily, box = $("#p-wx"), w = wmo(c.weather_code);
-    wxSummary = w[0] + " " + Math.round(c.temperature_2m) + "°";
+    var j = rec.data, c = j.current, d = j.daily, box = $("#wx-body"), w = wmo(c.weather_code);
     var h = "";
     if (stale || !online()) h += '<p class="stale">Données enregistrées le ' + esc(fmtWhen(rec.t)) + " (peuvent être périmées)</p>";
-    h += '<div class="now"><div class="big" aria-hidden="true">' + w[0] + '</div><div><div class="t">' + Math.round(c.temperature_2m) + '°C</div>' +
-      '<div class="d">' + esc(w[1]) + " · ressenti " + Math.round(c.apparent_temperature) + "° · humidité " + Math.round(c.relative_humidity_2m) + " %</div>" +
-      '<div class="d">Vent ' + Math.round(c.wind_speed_10m) + " km/h, rafales " + Math.round(c.wind_gusts_10m) + " km/h</div>" +
-      '<div class="d">' + rec.la.toFixed(2) + ", " + rec.lo.toFixed(2) + "</div></div></div>";
-    h += '<div class="days">';
+    h += '<div class="card"><div class="now"><div class="big" aria-hidden="true">' + w[0] + '</div><div><div class="t">' + Math.round(c.temperature_2m) + '°C</div>' +
+      '<div class="d">' + esc(w[1]) + " · ressenti " + Math.round(c.apparent_temperature) + "°</div>" +
+      '<div class="d">Humidité ' + Math.round(c.relative_humidity_2m) + " % · vent " + Math.round(c.wind_speed_10m) + " km/h, rafales " + Math.round(c.wind_gusts_10m) + " km/h</div>" +
+      '<div class="d">Position : ' + rec.la.toFixed(2) + ", " + rec.lo.toFixed(2) + "</div></div></div></div>";
+    h += '<h3 class="h3">Prévisions sur 5 jours</h3><div class="days">';
     for (var i = 0; i < d.time.length && i < 5; i++) {
       var dw = wmo(d.weather_code[i]), dt = new Date(d.time[i] + "T12:00:00"), nm;
       try { nm = i === 0 ? "Auj." : dt.toLocaleDateString("fr-FR", { weekday: "short" }); } catch (e) { nm = d.time[i]; }
@@ -584,50 +722,120 @@ noscript p{padding:20px;text-align:center}
         '<span class="m">' + (d.precipitation_sum[i] != null ? d.precipitation_sum[i].toFixed(1) : "0") + " mm<br>" + Math.round(d.wind_gusts_10m_max[i]) + " km/h</span></div>";
     }
     h += "</div>";
-    h += '<p class="m" style="color:var(--muted);font-size:11px;margin:8px 0 0">Données météo : <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" style="color:inherit">Open-Meteo.com</a> (CC BY 4.0)</p>';
+    h += '<p class="m" style="margin:10px 0 0">Données météo : <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" style="color:inherit">Open-Meteo.com</a> (CC BY 4.0)</p>';
     box.innerHTML = h;
-    render();
+    $("#n-wx .ic").textContent = w[0];
+    if (current === "set") refreshSettings();
   }
 
   /* ---------- Orchestration ---------- */
   function refreshAround(la, lo) {
-    loadPOI(la, lo, radiusKm);
-    loadWeather(la, lo);
+    return Promise.all([loadPOI(la, lo, radiusKm), loadWeather(la, lo)]);
+  }
+
+  /* ---------- Réglages et mode hors ligne ---------- */
+  var swState = "—";
+  function refreshSettings() {
+    $("#s-net").innerHTML = online() ? '<span class="ok">En ligne</span>' : '<span class="ko">Hors ligne</span>';
+    $("#s-sw").textContent = swState;
+    Promise.all([idbCount("tiles"), idbCount("poi"), kvGet("poiMeta"), kvGet("wx")]).then(function (r) {
+      $("#s-tiles").textContent = String(r[0]);
+      $("#s-poi").textContent = String(r[1]);
+      $("#s-poit").textContent = r[2] && r[2].t ? fmtWhen(r[2].t) : "—";
+      $("#s-wxt").textContent = r[3] && r[3].t ? fmtWhen(r[3].t) : "—";
+    });
+    if (pos) $("#s-pos").textContent = pos.la.toFixed(4) + ", " + pos.lo.toFixed(4);
+  }
+  function lon2x(lo, z) { return Math.floor((lo + 180) / 360 * Math.pow(2, z)); }
+  function lat2y(la, z) {
+    var r = la * Math.PI / 180;
+    return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z));
+  }
+  function tileList(la, lo, km) {
+    var dla = km / 111.32, dlo = km / (111.32 * Math.max(0.2, Math.cos(la * Math.PI / 180)));
+    var out = [], z, x, y;
+    for (z = 9; z <= 15; z++) {
+      var x0 = lon2x(lo - dlo, z), x1 = lon2x(lo + dlo, z), y0 = lat2y(la + dla, z), y1 = lat2y(la - dla, z), n = [];
+      for (x = x0; x <= x1; x++) for (y = y0; y <= y1; y++) n.push(TILE_URL.replace("{z}", z).replace("{x}", x).replace("{y}", y));
+      if (out.length + n.length > DL_MAX_TILES) break;
+      out = out.concat(n);
+    }
+    return out;
+  }
+  var dlBusy = false;
+  function downloadArea() {
+    if (dlBusy) return;
+    var msg = $("#s-dlmsg"), bar = $("#s-bar"), bi = $("#s-bari"), btn = $("#s-dl");
+    if (!online()) { msg.textContent = "Il faut du réseau pour télécharger une zone."; return; }
+    var c = center();
+    if (!c) { msg.textContent = "Localisez-vous d'abord (bouton « Me localiser »)."; return; }
+    dlBusy = true; btn.disabled = true; bar.hidden = false; bi.style.width = "0";
+    var urls = tileList(c.la, c.lo, Math.min(radiusKm, 10)), done = 0, fail = 0, i = 0;
+    msg.textContent = "Téléchargement de " + urls.length + " tuiles…";
+    function next() {
+      if (i >= urls.length) return Promise.resolve();
+      var u = urls[i++];
+      return getTile(u).then(function (b) { if (!b) fail++; }).catch(function () { fail++; }).then(function () {
+        done++; bi.style.width = Math.round(done / urls.length * 70) + "%";
+        return next();
+      });
+    }
+    Promise.all([next(), next(), next()]).then(function () {
+      msg.textContent = "Points et météo…"; bi.style.width = "80%";
+      return refreshAround(c.la, c.lo);
+    }).then(function () {
+      bi.style.width = "100%";
+      msg.textContent = "Zone enregistrée : " + (urls.length - fail) + " tuiles, " + items.length + " points, météo sur 5 jours." + (fail ? " (" + fail + " tuiles manquantes)" : "");
+      refreshSettings();
+    }).catch(function () {
+      msg.textContent = "Téléchargement interrompu.";
+    }).then(function () { dlBusy = false; btn.disabled = false; });
+  }
+  function clearAll() {
+    if (!window.confirm("Effacer les tuiles, les points et la météo enregistrés sur cet appareil ?")) return;
+    Promise.all([idbClear("tiles"), idbClear("poi"), idbClear("kv"), window.caches ? caches.delete("bc-tiles-v1") : 0]).then(function () {
+      try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf("bc:") === 0) localStorage.removeItem(k); }); } catch (e) {}
+      items = []; staleAt = null; render();
+      $("#wx-body").innerHTML = '<p class="empty">Touchez 📍 sur la carte pour afficher la météo à votre position.</p>';
+      $("#n-wx .ic").textContent = "☁️";
+      $("#s-dlmsg").textContent = "";
+      refreshSettings(); toast("Données enregistrées effacées.");
+    });
+  }
+  function setRadius(v) {
+    radiusKm = +v; kvSet("radius", radiusKm);
+    $("#radius").value = String(radiusKm); $("#radius2").value = String(radiusKm);
+    var o = center(); if (!o) return;
+    if (online()) loadPOI(o.la, o.lo, radiusKm); else restorePOI(o.la, o.lo, radiusKm, true);
   }
 
   /* ---------- Interface ---------- */
   $("#b-locate").addEventListener("click", function () { locate(true); });
+  $("#s-locate").addEventListener("click", function () { go("map"); locate(true); });
   $("#b-area").addEventListener("click", function () {
+    if (!map) return;
     var c = map.getCenter();
     if (!online()) { restorePOI(c.lat, c.lng, radiusKm, true); return; }
     loadPOI(c.lat, c.lng, radiusKm); loadWeather(c.lat, c.lng);
   });
+  $("#wx-refresh").addEventListener("click", function () {
+    var o = center();
+    if (!o) { toast("Localisez-vous d'abord avec 📍 sur la carte."); return; }
+    if (!online()) { toast("Hors ligne : la météo enregistrée reste affichée."); return; }
+    loadWeather(o.la, o.lo);
+  });
   $("#f-water").addEventListener("click", function () { show.water = !show.water; this.setAttribute("aria-pressed", show.water); render(); });
   $("#f-fuel").addEventListener("click", function () { show.fuel = !show.fuel; this.setAttribute("aria-pressed", show.fuel); render(); });
-  $("#radius").addEventListener("change", function () {
-    radiusKm = +this.value; kvSet("radius", radiusKm);
-    var o = pos || (function () { var c = map.getCenter(); return { la: c.lat, lo: c.lng }; })();
-    if (online()) loadPOI(o.la, o.lo, radiusKm); else restorePOI(o.la, o.lo, radiusKm, true);
-  });
-  function fit() { setTimeout(function () { map.invalidateSize(); }, 60); }
-  $("#shandle").addEventListener("click", function () {
-    var s = $("#sheet"), closed = s.classList.toggle("closed");
-    this.setAttribute("aria-expanded", String(!closed)); fit();
-  });
-  var tabs = [$("#t-wx"), $("#t-poi")], panes = [$("#p-wx"), $("#p-poi")];
-  function selectTab(i) {
-    tabs.forEach(function (t, k) { t.setAttribute("aria-selected", String(k === i)); t.tabIndex = k === i ? 0 : -1; panes[k].hidden = k !== i; });
-  }
-  tabs.forEach(function (t, i) {
-    t.addEventListener("click", function () { selectTab(i); });
-    t.addEventListener("keydown", function (e) {
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft") { var n = (i + 1) % 2; selectTab(n); tabs[n].focus(); }
-    });
-  });
+  $("#radius").addEventListener("change", function () { setRadius(this.value); });
+  $("#radius2").addEventListener("change", function () { setRadius(this.value); });
+  $("#s-dl").addEventListener("click", downloadArea);
+  $("#s-clear").addEventListener("click", clearAll);
+
   function netState() {
     var n = $("#net"), on = online();
     n.textContent = on ? "En ligne" : "Hors ligne"; n.classList.toggle("off", !on);
-    $("#offbar").hidden = on; setTimeout(function () { map.invalidateSize(); }, 60);
+    $("#offbar").hidden = on; fit();
+    if (current === "set") refreshSettings();
   }
   window.addEventListener("online", function () {
     netState(); toast("Réseau retrouvé.");
@@ -635,25 +843,35 @@ noscript p{padding:20px;text-align:center}
   });
   window.addEventListener("offline", function () { netState(); toast("Hors ligne : les données enregistrées restent disponibles."); });
   window.addEventListener("resize", fit);
+  window.addEventListener("orientationchange", fit);
 
   /* ---------- Démarrage : affiche d'abord ce qui est enregistré, puis cherche la position GPS ---------- */
   netState();
+  var startView = (location.hash || "").replace("#", "");
+  if (VIEWS.indexOf(startView) > 0) go(startView);
   Promise.all([kvGet("pos"), kvGet("radius"), kvGet("wx"), kvGet("poiMeta")]).then(function (r) {
     var p = r[0], rad = r[1], wx = r[2];
-    if (rad && [5, 10, 25].indexOf(+rad) >= 0) { radiusKm = +rad; $("#radius").value = String(radiusKm); }
+    if (rad && [5, 10, 25].indexOf(+rad) >= 0) { radiusKm = +rad; $("#radius").value = String(radiusKm); $("#radius2").value = String(radiusKm); }
     if (wx && wx.data) renderWeather(wx, true);
     if (p) {
-      map.setView([p.la, p.lo], 11);
+      savedPos = { la: p.la, lo: p.lo };
+      if (map) map.setView([p.la, p.lo], 11);
+      $("#s-pos").textContent = p.la.toFixed(4) + ", " + p.lo.toFixed(4) + " (dernière position)";
       return restorePOI(p.la, p.lo, radiusKm, false);
     }
   }).catch(function () {}).then(function () {
     if (online() || navigator.geolocation) locate(true);
   });
 
-  /* Service worker (sw.js, à côté de index.html) : met l'appli, Leaflet et les tuiles en cache pour l'ouvrir en mode avion. */
+  /* ---------- Service worker : met l'appli, Leaflet et les tuiles en cache pour l'ouvrir en mode avion ---------- */
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-    navigator.serviceWorker.register("./sw.js").catch(function () {});
-  }
+    navigator.serviceWorker.register("./sw.js").then(function () {
+      return navigator.serviceWorker.ready;
+    }).then(function () {
+      swState = "Oui"; if (current === "set") refreshSettings();
+    }).catch(function () { swState = "Non"; });
+  } else { swState = "Non (HTTPS requis)"; }
+  if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () {}); }
 })();
 </script>
 </body>
