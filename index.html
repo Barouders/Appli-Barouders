@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%230f766e'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle'%3E%F0%9F%9A%90%3C/text%3E%3C/svg%3E">
+<meta name="apple-mobile-web-app-title" content="Barouders">
 <meta name="description" content="Barouders & Co : points d'eau potable, stations-service et météo autour de vous, avec une carte et des données qui restent disponibles hors ligne.">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -31,6 +34,8 @@ header h1{margin:0;font-size:17px;font-weight:800;letter-spacing:.2px;flex:1}
 header h1 small{font-weight:600;opacity:.85;font-size:12px;display:block;line-height:1.1}
 #net{font-size:12px;font-weight:800;border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.22)}
 #net.off{background:#fbbf24;color:#111827}
+#offbar{flex:none;background:#fbbf24;color:#111827;font-size:12px;font-weight:700;text-align:center;padding:3px 10px}
+#offbar[hidden]{display:none}
 #mapwrap{position:relative;flex:1 1 auto;min-height:180px}
 #map{position:absolute;inset:0;background:#cfe3e1}
 .fab{position:absolute;z-index:500;display:flex;flex-direction:column;gap:8px}
@@ -103,6 +108,8 @@ noscript p{padding:20px;text-align:center}
   <h1>🚐 Barouders &amp; Co<small>Eau · Carburant · Météo</small></h1>
   <span id="net" role="status">En ligne</span>
 </header>
+
+<div id="offbar" role="status" hidden>Mode hors ligne actif · données enregistrées</div>
 
 <noscript><p>Cette application a besoin de JavaScript.</p></noscript>
 
@@ -281,7 +288,7 @@ noscript p{padding:20px;text-align:center}
       if (fresh) return hit.blob;
       if (!online()) return hit && hit.blob ? hit.blob : null;
       return fetch(url, { mode: "cors", credentials: "omit" }).then(function (r) {
-        if (!r.ok) throw new Error("tuile " + r.status);
+        if (!r.ok || r.headers.get("X-BC-Offline")) throw new Error("tuile " + r.status);
         return r.blob();
       }).then(function (blob) {
         idbPut("tiles", { url: url, blob: blob, t: Date.now() }).then(function () {
@@ -620,6 +627,7 @@ noscript p{padding:20px;text-align:center}
   function netState() {
     var n = $("#net"), on = online();
     n.textContent = on ? "En ligne" : "Hors ligne"; n.classList.toggle("off", !on);
+    $("#offbar").hidden = on; setTimeout(function () { map.invalidateSize(); }, 60);
   }
   window.addEventListener("online", function () {
     netState(); toast("Réseau retrouvé.");
@@ -642,9 +650,9 @@ noscript p{padding:20px;text-align:center}
     if (online() || navigator.geolocation) locate(true);
   });
 
-  /* Service worker facultatif (fichier sw.js à côté de index.html) : permet d'ouvrir l'appli elle-même en mode avion. */
+  /* Service worker (sw.js, à côté de index.html) : met l'appli, Leaflet et les tuiles en cache pour l'ouvrir en mode avion. */
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-    navigator.serviceWorker.register("sw.js").catch(function () {});
+    navigator.serviceWorker.register("./sw.js").catch(function () {});
   }
 })();
 </script>
