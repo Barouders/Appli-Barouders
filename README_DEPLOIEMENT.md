@@ -93,7 +93,7 @@ des tuiles, de la météo la plus proche et des points d'intérêt, page de seco
 requêtes réelles vers Overpass, NASA FIRMS, Open-Meteo et un fournisseur de cartes, installation sur de vrais
 téléphones (Android, iPhone), comportement avec de gros volumes. À vérifier avant la mise en production.
 
-## 7. Nouveautés de cette version (v1.1.0)
+## 7. Nouveautés (v1.1.0 et v1.2.0)
 
 - Bloc « Autour de moi, données réelles » (Tableau de bord) : position GPS, points d'eau et stations (Overpass), météo 5 jours (Open-Meteo), bouton « Y aller » (Google Maps, Apple Plans, Organic Maps).
 - Suivi « En piste » en plein écran, avec compteur de km, bouton Paysage et menu latéral (navigation incluse). Sur iPhone, Safari n'a pas de vrai plein écran : installer l'app sur l'écran d'accueil.
@@ -105,8 +105,16 @@ téléphones (Android, iPhone), comportement avec de gros volumes. À vérifier 
 - Voyageurs en préparation : filtre « Même région » et onglet « Inviter dans un groupe ».
 - Assistant : envoi d'une photo (lecture EXIF position + date) ou d'une capture (lieu saisi) pour la placer sur la carte. La recherche de lieu utilise Nominatim (OpenStreetMap) : usage modéré, connexion requise.
 - Tuto : son de moteur retiré (page 6), effets sonores réduits.
-- sw.js : VERSION passée à ba-v1.1.0 pour forcer la mise à jour chez les utilisateurs déjà installés. Pensez à la changer à chaque nouveau dépôt.
+- sw.js : VERSION passée à ba-v1.2.0 pour forcer la mise à jour chez les utilisateurs déjà installés. Pensez à la changer à chaque nouveau dépôt.
+- Signalements de road-book (v1.2.0) : alertes par road-book suivi, export/import GeoJSON, serveur d'échange optionnel (`reportsApi` dans config.js). Voir API_SIGNALEMENTS.md.
 
 ## 8. Dépôt GitHub
 
 Déposez à la racine du dépôt les fichiers de la section 1 (index.html, sw.js, manifest.json, config.js, offline.js, offline.html, logo.svg, dossier icons/). index.html et sw.js seuls ne suffisent pas : l'application charge aussi config.js et offline.js, et sw.js les précache.
+
+## 9. Nouveautés v1.3.0 et v1.4.0
+
+- **Demande d'aide entre applications** (onglet Entraide) et **Confirmer / Disparu** envoyés au serveur : voir `API_SIGNALEMENTS.md` §3 et §5.
+- **Demande d'aide sans compte** : le bouton « J'ai besoin d'aide maintenant » de l'écran d'accueil mène directement à la demande. Proposer son aide et échanger restent réservés aux comptes.
+- **Signaler un changement** : les road-books renseignés dans Préparer sont proposés en un appui (éditeur, numéro ou nom). Le message à l'éditeur s'ouvre une seule fois dans la messagerie ; ensuite le signalement indique qu'il a été préparé.
+- **Notifications push** : `sw.js` (version `ba-v1.4.0`) gère la réception. Il faut le serveur de référence (`barouders-server`) et `reportsApi` dans `config.js`. HTTPS obligatoire.

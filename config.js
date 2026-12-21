@@ -33,4 +33,9 @@ self.BA_CFG = Object.assign({
      Ces flux n'ont en général pas de CORS : prévoir une petite fonction serveur
      qui renvoie du JSON : [{id, level, type, title, text, from, to, lat, lon}] */
   alertsUrl: "",           // ex. "https://api.votredomaine.fr/alertes"
+
+  /* Échange de signalements de road-book entre voyageurs et applications (format GeoJSON ouvert,
+     voir API_SIGNALEMENTS.md). Vide = mode local : export/import de fichiers seulement.
+     Renseigner l'adresse d'un serveur d'échange pour activer l'envoi et les alertes automatiques. */
+  reportsApi: "",          // adresse du serveur, sans « / » final. Ex. "https://api.votredomaine.fr"
 }, self.BA_CFG || {});

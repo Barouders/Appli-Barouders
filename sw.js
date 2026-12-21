@@ -3,7 +3,7 @@
    - tuiles de carte : lues depuis le cache des zones téléchargées (jamais écrites ici)
    - page de secours hors-ligne
    Changer VERSION à chaque déploiement pour forcer la mise à jour.                       */
-const VERSION = "ba-v1.1.0";
+const VERSION = "ba-v1.4.0";
 const SHELL_CACHE = "ba-shell-" + VERSION;
 const TILE_CACHE = "ba-tiles-v1";           // rempli par offline.js (zones téléchargées)
 try { importScripts("config.js"); } catch (e) {}
@@ -113,4 +113,22 @@ self.addEventListener("fetch", (event) => {
     })());
   }
   /* Le reste (API météo, Overpass…) passe par le réseau : offline.js gère le repli IndexedDB. */
+});
+
+/* ---- Notifications push (v1.4.0) : signalements sur les road-books suivis, demandes d'aide dans la région déclarée ---- */
+self.addEventListener("push", (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (_) { d = { t: "Barouders & Co", b: event.data ? event.data.text() : "" }; }
+  event.waitUntil(self.registration.showNotification(String(d.t || "Barouders & Co"), {
+    body: String(d.b || ""), tag: d.tag ? String(d.tag) : undefined, icon: "icons/icon-192.png", badge: "icons/icon-192.png",
+    data: { k: d.k === "xh" ? "xh" : d.k === "rb" ? "rb" : "" },
+  }));
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const k = (event.notification.data && event.notification.data.k) || "";
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
+    for (const c of cs) { if ("focus" in c) { c.postMessage({ baPush: k }); return c.focus(); } }
+    return self.clients.openWindow("./" + (k ? "?push=" + k : ""));
+  }));
 });
